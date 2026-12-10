@@ -4,4 +4,4 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-ongkir-calc = { path = "../ongkir-calc" }
+ongkir-calc = { path = "../ongkir-calc", features = ["asuransi"] }
