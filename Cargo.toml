@@ -1,0 +1,3 @@
+[workspace]
+members = ["ongkir-calc", "ongkir-cli"]
+resolver = "2"
