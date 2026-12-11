@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 
 use chrono::{DateTime, Utc};
+use chrono_tz::{Asia::Jakarta, Tz};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Default, Serialize, Deserialize, PartialEq)]
@@ -9,6 +10,14 @@ pub struct Alamat {
     pub nama_penerima: String,
     pub kota: String,
     pub kode_pos: String,
+}
+
+#[derive(Debug, Serialize, Deserialize, PartialEq)]
+#[serde(tag = "tipe", rename_all = "snake_case")]
+pub enum Layanan {
+    Reguler,
+    Express { estimasi_jam: u8 },
+    Cod { nilai: u64 },
 }
 
 #[derive(Debug, Default, Serialize, Deserialize, PartialEq)]
@@ -28,10 +37,11 @@ pub struct RiwayatStatus {
 }
 
 #[derive(Debug, Default, Serialize, Deserialize, PartialEq)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Pesanan {
     #[serde(rename = "resi")]
     pub nomor_resi: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub berat_gram: Option<u32>,
     #[serde(default)]
     pub volume_gram: u32,
@@ -46,6 +56,13 @@ pub struct Pesanan {
     pub metadata: HashMap<String, String>,
     #[serde(default)]
     pub riwayat: Vec<RiwayatStatus>,
+}
+
+impl Pesanan {
+    /// Field tetap disimpan sebagai UTC; konversi ke WIB hanya saat ditampilkan.
+    pub fn dibuat_pada_wib(&self) -> DateTime<Tz> {
+        self.dibuat_pada.with_timezone(&Jakarta)
+    }
 }
 
 #[cfg(test)]
@@ -110,7 +127,9 @@ mod tests {
         let invalid_raw_json = cp_raw.replace("DALAM_PERJALANAN", "dibuat");
         let p: Result<Pesanan, serde_json::Error> = serde_json::from_str(&invalid_raw_json);
         match p {
-            Ok(_p) => {}
+            Ok(p) => {
+                assert_eq!(p.nomor_resi, "MGT123".to_string());
+            }
             Err(err) => {
                 println!("{}", err.to_string());
                 assert!(err.to_string().contains("unknown"));
@@ -143,7 +162,7 @@ mod tests {
         let res2 = serde_json::to_string_pretty(&new_p).unwrap();
         println!("==========");
         println!("{}", res2);
-        assert!(res2.contains("beratGram"));
+        assert!(!res2.contains("beratGram"));
     }
 
     #[test]
@@ -200,10 +219,69 @@ mod tests {
                 ("sumber".to_string(), "mobile".to_string()),
                 ("versi".to_string(), "2".to_string()),
             ]),
-            riwayat: riwayat,
+            riwayat,
         };
 
         let res = serde_json::to_string_pretty(&p).unwrap();
         println!("{}", res)
+    }
+
+    // ── Latihan 1: deny_unknown_fields ─────────────────────────────
+    #[test]
+    fn tolak_field_tidak_dikenal() {
+        let mut v: Value = serde_json::from_str(RAW_JSON).unwrap();
+        v.as_object_mut()
+            .unwrap()
+            .insert("kurir".into(), "JNE".into());
+
+        let err = serde_json::from_value::<Pesanan>(v).unwrap_err();
+        println!("{err}");
+        assert!(err.to_string().contains("unknown field `kurir`"));
+    }
+
+    // ── Latihan 2: enum dengan data (internally tagged) ────────────
+    #[test]
+    fn layanan_serialize_jadi_json_bertag() {
+        let semua = [
+            Layanan::Reguler,
+            Layanan::Express { estimasi_jam: 6 },
+            Layanan::Cod { nilai: 150_000 },
+        ];
+        for l in &semua {
+            println!("{}", serde_json::to_string(l).unwrap());
+        }
+
+        assert_eq!(
+            serde_json::to_value(&semua[0]).unwrap(),
+            serde_json::json!({ "tipe": "reguler" })
+        );
+        assert_eq!(
+            serde_json::to_value(&semua[1]).unwrap(),
+            serde_json::json!({ "tipe": "express", "estimasi_jam": 6 })
+        );
+        assert_eq!(
+            serde_json::to_value(&semua[2]).unwrap(),
+            serde_json::json!({ "tipe": "cod", "nilai": 150000 })
+        );
+    }
+
+    #[test]
+    fn layanan_deserialize_pilih_varian_dari_tag() {
+        let l: Layanan = serde_json::from_str(r#"{"tipe":"cod","nilai":50000}"#).unwrap();
+        assert_eq!(l, Layanan::Cod { nilai: 50_000 });
+
+        // tag tidak dikenal → error
+        let err = serde_json::from_str::<Layanan>(r#"{"tipe":"kilat"}"#).unwrap_err();
+        assert!(err.to_string().contains("unknown variant `kilat`"));
+    }
+
+    // ── Latihan 3: tampilkan dibuat_pada dalam WIB ─────────────────
+    #[test]
+    fn dibuat_pada_tampil_dalam_wib() {
+        let p: Pesanan = serde_json::from_str(RAW_JSON).unwrap(); // 02:30 UTC
+        let wib = p.dibuat_pada_wib();
+        assert_eq!(wib.format("%d/%m/%Y %H:%M %Z").to_string(), "11/12/2026 09:30 WIB");
+        // momen yang sama, hanya beda tampilan
+        assert_eq!(wib, p.dibuat_pada);
     }
 }

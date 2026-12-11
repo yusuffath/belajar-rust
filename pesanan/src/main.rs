@@ -19,6 +19,10 @@ fn main() {
     };
 
     println!("{}", serde_json::to_string_pretty(&p).unwrap());
+    println!(
+        "Dibuat (WIB): {}",
+        p.dibuat_pada_wib().format("%A %d/%m/%Y %H:%M %Z")
+    );
 
     let mut v = serde_json::to_value(&p).unwrap();
     if let Some(obj) = v.as_object_mut() {
