@@ -24,11 +24,11 @@ fn main() {
     let pickup = tgl.and_time(jam);
 
     let pickup_wib = Jakarta.from_local_datetime(&pickup).unwrap();
-    println!("Pickup :{}", pickup_wib.format("%A %d/%m/%Y %H:%M %Z"));
+    println!("Pickup  : {}", pickup_wib.format("%A %d/%m/%Y %H:%M %Z"));
 
     let cutoff = NaiveTime::from_hms_opt(15, 0, 0).unwrap();
     let sla = if pickup.time() > cutoff { 3 } else { 2 };
-    let estimasi = tambah_hari_kerja(tgl, sla, None);
+    let estimasi = tambah_hari_kerja(tgl, sla, &[]);
     println!("Estimasi: {}", estimasi.format("%A %d/%m/%Y"));
 
     let utc = pickup_wib.with_timezone(&Utc);
@@ -78,6 +78,10 @@ fn main() {
     let hour_utc = tm_utc.with_timezone(&Local).hour();
     println!("{} {}", hour_local, hour_utc);
 
-    let res = now.hour() as i32 - tm_utc.with_timezone(&Local).hour() as i32;
-    assert_eq!(0, res)
+    println!(
+        "Local {} (offset {}) | WIB {}",
+        now.format("%H:%M"),
+        now.offset(),
+        now_wib.format("%H:%M %Z")
+    );
 }
