@@ -125,16 +125,9 @@ mod tests {
     fn invalid_enum_variants_json() {
         let cp_raw = RAW_JSON;
         let invalid_raw_json = cp_raw.replace("DALAM_PERJALANAN", "dibuat");
-        let p: Result<Pesanan, serde_json::Error> = serde_json::from_str(&invalid_raw_json);
-        match p {
-            Ok(p) => {
-                assert_eq!(p.nomor_resi, "MGT123".to_string());
-            }
-            Err(err) => {
-                println!("{}", err.to_string());
-                assert!(err.to_string().contains("unknown"));
-            }
-        }
+        let err = serde_json::from_str::<Pesanan>(&invalid_raw_json).unwrap_err();
+        println!("{err}");
+        assert!(err.to_string().contains("unknown variant"));
         assert!(RAW_JSON != invalid_raw_json);
         assert!(RAW_JSON == cp_raw);
     }
@@ -172,35 +165,39 @@ mod tests {
         if let Some(obj) = v.as_object_mut() {
             obj.insert("volumeGram".into(), Value::Null);
         }
-        let p2: Result<Pesanan, serde_json::Error> = serde_json::from_value(v);
-        match p2 {
-            Ok(_) => {}
-            Err(err_str) => {
-                assert!(err_str.to_string().len() != 0);
-                assert!(err_str.to_string().contains("invalid type"));
-            }
-        }
+        let err = serde_json::from_value::<Pesanan>(v).unwrap_err();
+        assert!(!err.to_string().is_empty());
+        assert!(err.to_string().contains("invalid type"));
+    }
+
+    #[test]
+    fn berat_boleh_tidak_ada() {
+        let tanpa_berat = RAW_JSON.replace(r#""beratGram": 2300,"#, "");
+        assert_ne!(tanpa_berat, RAW_JSON); // pastikan replace benar-benar terjadi
+        let p: Pesanan = serde_json::from_str(&tanpa_berat).unwrap();
+        assert_eq!(p.berat_gram, None);
     }
 
     #[test]
     fn initialize_new_field_riwayat_to_string_json() {
-        let mut riwayat = Vec::<RiwayatStatus>::new();
-        riwayat.push(RiwayatStatus {
-            status: StatusPesanan::Dibuat,
-            waktu: Utc::now().add(TimeDelta::hours(-4)),
-        });
-        riwayat.push(RiwayatStatus {
-            status: StatusPesanan::Dijemput,
-            waktu: Utc::now().add(TimeDelta::hours(-3)),
-        });
-        riwayat.push(RiwayatStatus {
-            status: StatusPesanan::DalamPerjalanan,
-            waktu: Utc::now().add(TimeDelta::hours(-2)),
-        });
-        riwayat.push(RiwayatStatus {
-            status: StatusPesanan::Terkirim,
-            waktu: Utc::now().add(TimeDelta::hours(-1)),
-        });
+        let riwayat = vec![
+            RiwayatStatus {
+                status: StatusPesanan::Dibuat,
+                waktu: Utc::now().add(TimeDelta::hours(-4)),
+            },
+            RiwayatStatus {
+                status: StatusPesanan::Dijemput,
+                waktu: Utc::now().add(TimeDelta::hours(-3)),
+            },
+            RiwayatStatus {
+                status: StatusPesanan::DalamPerjalanan,
+                waktu: Utc::now().add(TimeDelta::hours(-2)),
+            },
+            RiwayatStatus {
+                status: StatusPesanan::Terkirim,
+                waktu: Utc::now().add(TimeDelta::hours(-1)),
+            },
+        ];
 
         let p = Pesanan {
             nomor_resi: "WE-03044".to_string(),
