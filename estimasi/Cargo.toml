@@ -2,10 +2,10 @@
 name = "estimasi"
 version = "0.1.0"
 edition = "2024"
+publish = false
 
 [dependencies]
 chrono = "0.4.45"
 chrono-tz = "0.10.4"
 
 [features]
-tambah_hari_kerja = []
