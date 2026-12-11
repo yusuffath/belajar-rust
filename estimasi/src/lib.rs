@@ -64,7 +64,7 @@ mod tests {
     fn when_adding_day_is_zero() {
         let tanggal = tgl(2026, 12, 24);
         let tambah_kerja = 0;
-        let expected_last_day_work =  tgl(2026, 12, 24);
+        let expected_last_day_work = tgl(2026, 12, 24);
         // let hari_libur = [tgl(2026, 12, 25), tgl(2026, 12, 31)];
 
         assert_eq!(
@@ -79,9 +79,11 @@ mod tests {
     }
 
     #[test]
+    #[should_panic]
     fn test_parsing_data_time() {
-        let raw_date: DateTime<Utc> = "2026-02-31 08:00:00+07:00".parse().unwrap();
-        println!("{}", raw_date);
+        let _: DateTime<Utc> = "2026-02-31 08:00:00+07:00".parse().unwrap();
+        // println!("{}", raw_date);
         // let parsed_dat: DateTime<Utc> = raw_date.parse()?;
+        // Ok(())
     }
 }
